@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /** Deleting an account removes everything it had, on every device, and frees the email. */
 
@@ -130,6 +130,32 @@ describe("DELETE /api/me/account", () => {
     expect(await findAccountByEmail("mishmish@example.com")).toBeNull();
     expect(await blobs.list(`a/${account.id}/`)).toEqual([]);
     expect(await sweepDeletions(kv, blobs)).toEqual({ finished: 0, failed: 0 });
+  });
+
+  it("counts a deletion that fails again in the sweep and keeps it pending", async () => {
+    const { createAccount, findAccountByEmail } = await import("./auth");
+    const { getKV } = await import("./kv");
+    const { FileBlobStore } = await import("./blob");
+    const { startAccountDeletion, sweepDeletions, isBeingDeleted } = await import("./accountDeletion");
+    const kv = getKV();
+    const account = (await createAccount({ email: "sitto@example.com", name: "Sitto", password: "cardamom-coffee-1" }))!;
+    await startAccountDeletion(account, kv);
+
+    const failing = new FileBlobStore(join(dir, "blob"));
+    failing.delPrefix = async () => {
+      throw new Error("blob store down");
+    };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await sweepDeletions(kv, failing)).toEqual({ finished: 0, failed: 1 });
+    expect(quiet).toHaveBeenCalledOnce();
+    quiet.mockRestore();
+    // Still marked and still pending, so a later sweep can finish it.
+    expect(await isBeingDeleted(account.id)).toBe(true);
+    expect(await findAccountByEmail("sitto@example.com")).not.toBeNull();
+
+    expect(await sweepDeletions(kv, new FileBlobStore(join(dir, "blob")))).toEqual({ finished: 1, failed: 0 });
+    expect(await isBeingDeleted(account.id)).toBe(false);
+    expect(await findAccountByEmail("sitto@example.com")).toBeNull();
   });
 
   it("finishes a stopped deletion when the owner tries to sign in", async () => {
