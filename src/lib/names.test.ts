@@ -47,3 +47,10 @@ describe("parseAliases", () => {
     expect(parseAliases("Teta, تيتا، teta ,Samia\nTeta Samia", "Teta Samia")).toEqual(["Teta", "تيتا", "Samia"]);
   });
 });
+
+describe("findByName with empty input", () => {
+  it("finds nobody for a blank or punctuation-only name", () => {
+    expect(findByName(cast, "")).toBeNull();
+    expect(findByName(cast, "  ، ! ")).toBeNull();
+  });
+});
