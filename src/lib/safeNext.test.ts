@@ -42,3 +42,11 @@ describe("safeNext", () => {
     for (const raw of bad) expect(safeNext(raw, "/fallback"), String(raw)).toBe("/fallback");
   });
 });
+
+describe("safeNext fallback", () => {
+  it("uses the given fallback for missing or refused input", () => {
+    expect(safeNext(null, "/record")).toBe("/record");
+    expect(safeNext(undefined, "/record")).toBe("/record");
+    expect(safeNext("//evil.com", "/record")).toBe("/record");
+  });
+});
