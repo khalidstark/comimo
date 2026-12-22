@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countWord, formatDay } from "./format";
+import { countWord, formatDay, moodWords } from "./format";
+import { MOODS } from "./types";
 
 describe("formatDay", () => {
   it("writes the weekday, day and month from an ISO date", () => {
@@ -21,5 +22,11 @@ describe("countWord", () => {
   it("uses digits above ten", () => {
     expect(countWord(11)).toBe("11");
     expect(countWord(120)).toBe("120");
+  });
+});
+
+describe("moodWords", () => {
+  it("has a word for every mood", () => {
+    expect(Object.keys(moodWords).sort()).toEqual([...MOODS].sort());
   });
 });
